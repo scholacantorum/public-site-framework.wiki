@@ -1,0 +1,40 @@
+The most complex part of the site is the order processing.  It justifies that complexity because, hey, we need the money.  But still, it’s worth taking a look at the details of how the order processing works.  Our example will be the order of two subscriptions from the Concerts page, whose rendering we studied in the [[assembly of a page]].  And we’ll pay for that order with a regular credit card.  (At the bottom of this page, we’ll look at the other payment possibilities and how they differ.)
+
+Our story begins when the page is delivered to a browser, long before the user actually decides to place an order.  As soon as the page finishes loading, JavaScript code in `assets/orders.js` looks to see if there is a “Buy Subscriptions” button on the page.  In our case, it finds that there is, so it attaches an event handler to the button.  When the button gets pressed, the event handler will extract the price, description, and product ID from the `data-*` attributes on the button, where Hugo put them (through the good offices of the `layouts/shortcodes/subscriptionform.html` template).  It will pass that information, and a few other things, to the `scholaGetPayment` function.
+
+Meanwhile, different JavaScript code in `assets/payform.js` is also running when page load finishes, and it’s looking to see if a payment form was included on the page.  One was, so it does several things:
+
+* It initializes the payment form and gets it ready in case someone wants to place an order.
+* It asks Stripe to put a card number entry field on the form.  The card number entry field is in an iframe sourced by Stripe, so we never see any card information.
+* It asks the browser whether Apple Pay, Google Pay, etc. are available.  For this example we’re assuming they’re not.
+* It defines the `scholaGetPayment` function.
+
+The next step in our process is when the user actually clicks the “Buy Subscriptions” button.  That invokes `scholaGetPayment` with the details appropriate to a subscription order.  `scholaGetPayment` basically resets the form to empty, injects the data about the subscription we’re trying to order, and then tells Bootstrap to display the form in a modal dialog.
+
+From now until the user clicks “Pay $144”, it’s pretty much standard form processing, so I won’t go into details here.  I will note that this code uses the defined-state design pattern.  Pretty much any change to any input — even changing the focus — causes a call to `setFormState`, and `setFormState` affirmatively sets the state of everything about the form: which fields are visible, which are disabled, what they say, etc.  `setFormState` is a pretty long function, but it’s easier to validate when it does the same thing every time regardless of what triggered it.
+
+The next step is when the user clicks “Pay $144”.  That goes to the `onPayFormSubmit` function, which verifies the inputs, sets the form state to "processing" (which means, everything disabled and showing a “Processing...” message), and then it calls `sendCardSource`.  `sendCardSource` gathers the data from the form that are useful for credit card validation — zip code, primarily, but it actually grabs everything — and then it asks Stripe to create a “source” for the payment.  Stripe will take the payment card number (which only it knows, because it was entered to their server through an iframe), plus the address data we gave, verify that everything’s valid, and return a short string of gibberish that they call a “source”.  It's basically a token that stands in place of the verified card number.
+
+Next, our JavaScript code calls 'sendFormToServer`, which does exactly that:  it sends all of the order data, including the “source”, to the `to-stripe` program on our server.
+
+`to-stripe` starts by generating an order number for this order.  (Stripe uses strings of gibberish to identify orders, too.  Simple integer order numbers are more our style.)  It does this by locking the `order-number` file, reading the number from it, incrementing it, and writing the new number back.  (For sandbox orders, it uses the `test-order-number` file.)  Once it has an order number, it validates all of the information it received, and logs the order details for debugging purposes.  (Remember: no credit card numbers in it, just “source” tokens.)
+
+Next, `to-stripe` talks to Stripe to find out whether there is already a customer defined in Stripe with the same name and email address.  If so, we reuse that customer; if not, we create a new customer with the information from the order.  Next, `to-stripe` creates the order itself, with all of the purchase details.  And then, finally, the big deal: `to-stripe` tries to pay for the order using the “source” token.  This is the point at which we find out whether the purchaser actually has any money.  Assuming he does, the order is paid.
+
+Several things happen in parallel now, but I’ll describe them as if they were serial.
+
+First, `to-stripe` generates an order confirmation email and sends it to the patron, with a bcc: to the office.  The order confirmation email is generated by taking the Hugo-generated `/confirms/«product-ID».html` file for the product that was ordered, interpolating detail into it, and adding a salutation and closing.  The result is passed to a separate program, `send-email`, so that the browser user doesn't have to wait for the email to be sent.
+
+Second, Stripe calls the `order-updated` webhook to say that the order was changed.  (Paying the order is considered a change.)  The `order-updated` webhook connects to Google Docs, opens the orders spreadsheet, and adds a row at the bottom describing the new order.  (`order-updated` can also update existing rows, such as when an order is refunded.)
+
+Third, `to-stripe` sends the Stripe order ID (the gibberish one) back to the JavaScript code in the browser, as part of a success message.  The browser then hides the payment form and replaces it with a confirmation page (still inside the modal dialog; the underlying browser page is still the Concerts page where the user started).  The confirmation page says that the order was successful, and then gives the user links for connecting with Schola:  joining our mailing lists, following on Facebook, etc.  Each of these links has a neat little green checkbox that appears after it’s used.
+
+The links to Facebook and Twitter are just links.  But the links to sign up for our email list or our postal mail list are special.  They use the same `email-signup` and `mail-signup` back-end programs that are used by the Mailing List page.  But instead of passing them a form full of address data that the user filled out; the links pass the completed order ID to those programs.  The programs get the user data from the just-completed order so they don't have to retype it.
+
+## Variant:  Google Pay, etc.
+
+The flow is a little bit different if the user’s browser supports Google Pay, Microsoft Pay, or the browser payments API standard.  (Apple Pay is a special case, described below.)  In that case, the check that we performed immediately after page load will have told us it’s supported.  So when `scholaGetPayment` is called, it shows a payment form that doesn’t ask for name, email, address, or payment card; we’ll get those from the browser.  It just asks for quantity and additional donation.  When the “Pay $144” button is pressed, the JavaScript code uses a different call to get the “source” token, and it gets the purchaser’s name, email, and address from the browser rather than from the payment form.  But it passes them back to the server the same way and the rest of the processing is the same.
+
+## Variant:  Apple Pay
+
+Apple Pay is different because they insist on serving their own Apple-styled button, built into Safari.  So in this case, we have to let them own the Pay button.  *They* call *us* when the button is pressed, and we provide the quantity and amount at that time.  Eventually the result is the same, though: we get a “source” and the user’s contact info and send them to the server.
