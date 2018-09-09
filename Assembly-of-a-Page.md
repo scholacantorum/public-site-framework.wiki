@@ -42,7 +42,7 @@ This says, “insert the `layouts/partials/ogimg.html` template here.”  So Hug
 {{ $ogimg := $s.Get "ogimg" -}}
 ```
 
-This is basically choosing which image we're going to use as the Open Graph image for the page.  If the page has an "ogimg.*" resource, we’ll use that; otherwise, if it has an "image.*" resource, we’ll use that; otherwise it will use the "ogp-default.png" resource from the `assets` directory.  In our case, there is a `concerts/ogimg.png` file, so we’ll use it.  Once it has chosen an image, the `ogimg.html` partial template then emits three meta tags for it:
+This is basically choosing which image we're going to use as the Open Graph image for the page.  If the page has an "ogimg.\*" resource, we’ll use that; otherwise, if it has an "image.\*" resource, we’ll use that; otherwise it will use the "ogp-default.png" resource from the `assets` directory.  In our case, there is a `concerts/ogimg.png` file, so we’ll use it.  Once it has chosen an image, the `ogimg.html` partial template then emits three meta tags for it:
 
 ```
 <meta property="og:image" content="{{ $ogimg.Permalink }}">
