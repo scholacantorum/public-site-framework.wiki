@@ -25,6 +25,6 @@ Should it ever be necessary to re-install the site from scratch, here's how.
 
 If you have to rebuild the site in this way, you haven't actually lost anything other than log files.  There are no crucial data stored on the web server.
 
-## Developer Install
+## Developer Installation
 
 If you'd like to build and run the web server on your local machine, that's pretty easy to do.  Follow steps 2, 3, 4, 6, and 7 above.  You can clone the public-site-framework repo to any convenient directory, but make sure to clone the public-site repo in the "content" subdirectory underneath that.  Then, in the directory where you cloned the framework, run "hugo server".  You can then browse to the local copy of your site on localhost:1313.  Note, this includes none of the back end, so ordering and mailing list requests won't work.
