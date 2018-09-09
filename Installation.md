@@ -16,9 +16,9 @@ Should it ever be necessary to re-install the site from scratch, here's how.
 5.  Install [Mage](https://magefile.org/).
 6.  Git clone the public-site-framework repo at $HOME/schola6p.
 7.  Git clone the public-site repo at $HOME/schola6p/content.
-8.  Git clone the public-site-backend repo at $HOME/src/github.com/scholacantorum/public-site-backend.
-9.  Manually install the private.go file at $HOME/src/github.com/scholacantorum/public-site-backend/private/private.go.  (This is the file with all of the passwords and API keys.  It isn't in source control, for obvious reasons.)
-10.  Copy or symlink the magefile.go file in public-site-backend to the home directory.
+8.  Git clone the public-site-backend repo at $HOME/schola6p/backend.
+9.  Manually install the private.go file at $HOME/schola6p/backend/private/private.go.  (This is the file with all of the passwords and API keys.  It isn't in source control, for obvious reasons.)
+10.  Copy or symlink the magefile.go file in $HOME/schola6p/backend to the home directory.
 11.  Create a file $HOME/order-number containing the highest order number assigned to any previous production order.  Create a file $HOME/test-order-number containing the highest order number assigned to any previous sandbox order.
 12.  Run "mage sandbox".
 13.  Run "mage production".
