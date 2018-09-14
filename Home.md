@@ -26,12 +26,12 @@ Back end programs:    │  publish-site    email-signup    mail-signup    to-str
                       │                     ↓           │        ↓14    ↓14   │
 External entities:    │                 MailChimp       │    Office   Patron  │
                       │                                 ├─────────────────────┘
-                      │                                 ↓
-                      │                               Stripe    Google Docs
+                      │                          15     ↓
+                      │     cron/monthly-orders ───→ Stripe    Google Docs
                       │                          ┌──────┴───┐      ↑
-                      │                        15↓        16↓      │17
+                      │                        16↓        17↓      │18
 Webhooks:             │  github-webhook    sku-updated    order-updated
-                      └───────18┴──────────────19┘
+                      └───────19┴──────────────20┘
 ```
 
 1. The `github.com/scholacantorum/public-site` repository contains the content of all of the web site pages.  It is input into Hugo, the site builder tool.
@@ -48,11 +48,12 @@ Webhooks:             │  github-webhook    sku-updated    order-updated
 12. The `to-stripe` back-end program calls the `send-email` back-end program to send email to the patron, with a bcc: to the office.
 13. The `to-stripe` back-end program interacts with Stripe to process an order and payment.
 14. The `send-email` back-end program sends email as instructed.
-15. Stripe invokes the `sku-updated` webhook when someone uses its dashboard (test mode or live mode) to add or change products or SKUs.
-16. Stripe invokes the `order-updated` webhook when someone updates an order.
-17. The `order-updated` webhook updates the appropriate spreadsheet in Google Docs.
-18. The `github-webhook` tells Hugo to produce the sandbox site.
-19. The `sku-updated` webhook writes product and SKU data into a file in the public-site-framework space, which is used when Hugo rebuilds the site.
+15. The `monthly-orders` back-end program, which is invoked daily at 1am by cron, checks to see if we should charge anyone for recurring monthly donations, and if so, does so.
+16. Stripe invokes the `sku-updated` webhook when someone uses its dashboard (test mode or live mode) to add or change products or SKUs.
+17. Stripe invokes the `order-updated` webhook when someone updates an order.
+18. The `order-updated` webhook updates the appropriate spreadsheet in Google Docs.
+19. The `github-webhook` tells Hugo to produce the sandbox site.
+20. The `sku-updated` webhook writes product and SKU data into a file in the public-site-framework space, which is used when Hugo rebuilds the site.
 
 ## References
 
