@@ -38,3 +38,13 @@ The flow is a little bit different if the user’s browser supports Google Pay, 
 ## Variant:  Apple Pay
 
 Apple Pay is different because they insist on serving their own Apple-styled button, built into Safari.  So in this case, we have to let them own the Pay button.  *They* call *us* when the button is pressed, and we provide the quantity and amount at that time.  Eventually the result is the same, though: we get a “source” and the user’s contact info and send them to the server.
+
+## Variant:  Monthly Recurring Donations
+
+On the web side of things, monthly recurring donations have an entirely separate page and payment form.  It works pretty much the same way as the main payment form described above, except that it’s simpler because it doesn’t deal with multiple types of products or any of the advanced payment methods.  It feeds its data to the same `to-stripe` back-end program used by the regular payment form.  `to-stripe` handles it the same way as a one-time donation payment, with two exceptions.  First, it always creates a new Stripe customer for a monthly donation, even if one already exists with the same name and email address.  This is so that we can keep the monthly donation payment source, even if the customer makes other one-off orders later.  Second, it adds metadata entries to this new customer entry, describing the monthly donation parameters that the user requested.  It adds three entries:
+
+* `monthly-donation-start` is the timestamp when this monthly donation was created.  It’s not used by the code but it’s helpful for tracking and debugging.
+* `monthly-donation-amount` is the dollar amount to be charged each month.
+* `monthly-donation-count` is the number of times that the customer should be charged.  If it’s set to -1, that means to keep charging forever (or, more realistically, until the customer’s card expires).
+
+Every day at 1am, cron runs the `monthly-orders` back-end program.  It goes to Stripe (both test and live modes) and looks for customers who have these metadata entries.  For each one, it looks to see how many times that customer has been successfully charged.  If we've hit the customer’s requested count, it removes the metadata and moves on to the next customer.  Otherwise, it looks to see when the most recent successful charge was.  If it was less than a month ago, it moves on to the next customer.  Otherwise, it processes a donation order in the exact same way that `to-stripe` does.
